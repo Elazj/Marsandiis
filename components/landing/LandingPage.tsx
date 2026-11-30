@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { cx, btn } from '@/lib/tw'
@@ -511,9 +511,49 @@ function Faq() {
 }
 
 function FinalCta() {
+  const sectionRef = useRef<HTMLElement>(null)
+  const backgroundRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const section = sectionRef.current
+    const background = backgroundRef.current
+    if (!section || !background) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let frame = 0
+
+    const update = () => {
+      frame = 0
+      if (reducedMotion.matches) {
+        background.style.transform = 'translate3d(0, 0, 0)'
+        return
+      }
+      const rect = section.getBoundingClientRect()
+      if (rect.bottom < 0 || rect.top > window.innerHeight) return
+      const progress = (window.innerHeight - rect.top) / (window.innerHeight + rect.height)
+      const offset = (progress - 0.5) * 56
+      background.style.transform = `translate3d(0, ${offset}px, 0)`
+    }
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    reducedMotion.addEventListener('change', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      reducedMotion.removeEventListener('change', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [])
+
   return (
-    <section className="relative overflow-hidden bg-[#1673bb] py-20 lg:py-24">
-      <Image src="/landing/warehouse.jpg" alt="" fill sizes="100vw" className="object-cover opacity-70" />
+    <section ref={sectionRef} className="relative overflow-hidden bg-[#1673bb] py-20 lg:py-24">
+      <div ref={backgroundRef} className="absolute -inset-y-12 inset-x-0 will-change-transform" style={{ transform: 'translate3d(0, 0, 0)' }}>
+        <Image src="/landing/warehouse.jpg" alt="" fill sizes="100vw" className="object-cover opacity-70" />
+      </div>
       <div className="absolute inset-0 bg-gradient-to-br from-[#1673bb]/82 via-[#1b83d4]/72 to-[#38a8ee]/62" aria-hidden="true" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(6,42,68,0.45),transparent_72%)]" aria-hidden="true" />
       <div className="lp-dots absolute inset-0 opacity-60" aria-hidden="true" />
@@ -548,8 +588,8 @@ export default function LandingPage() {
         <HowItWorks />
         <Showcase onDemo={() => setDemo(true)} />
         <Stats />
-        <Testimonials />
-        <Pricing />
+        {/* <Testimonials />
+        <Pricing /> */}
         <Faq />
         <FinalCta />
       </main>
